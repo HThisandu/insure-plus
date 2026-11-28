@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 class OcrBillData {
   const OcrBillData({
     this.billNumber,
@@ -6,6 +8,8 @@ class OcrBillData {
     this.hospitalName,
     this.localImagePath,
     this.rawText,
+    this.imageBytes,
+    this.fileName,
   });
 
   final String? billNumber;
@@ -14,6 +18,8 @@ class OcrBillData {
   final String? hospitalName;
   final String? localImagePath;
   final String? rawText;
+  final Uint8List? imageBytes;
+  final String? fileName;
 
   bool get hasExtractedFields =>
       (billNumber != null && billNumber!.trim().isNotEmpty) ||
@@ -22,7 +28,8 @@ class OcrBillData {
       (hospitalName != null && hospitalName!.trim().isNotEmpty);
 
   bool get hasImage =>
-      localImagePath != null && localImagePath!.trim().isNotEmpty;
+      (localImagePath != null && localImagePath!.trim().isNotEmpty) ||
+      (imageBytes != null && imageBytes!.isNotEmpty);
 
   Map<String, dynamic> toMap() {
     return {

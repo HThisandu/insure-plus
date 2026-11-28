@@ -8,6 +8,7 @@ import 'common/theme/insurecare_theme.dart';
 import 'features/authentication/screens/account_screen.dart';
 import 'features/authentication/screens/login_screen.dart';
 import 'features/medical_claims/medical_claims.dart';
+import 'features/ocr/ocr_integration.dart';
 import 'feautures/insuarance_policy/screens/insurance_dashboard.dart';
 import 'modules/motor_claims/motor_claims.dart';
 
@@ -132,7 +133,10 @@ class _MyHomePageState extends State<MyHomePage> {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => MedicalClaimsHomeScreen(service: _medicalClaimService),
+        builder: (_) => MedicalClaimsHomeScreen(
+          service: _medicalClaimService,
+          onScanBillWithOcr: OcrBillScannerFlow.startOcrFlow,
+        ),
       ),
     );
   }
@@ -326,6 +330,8 @@ class _MyHomePageState extends State<MyHomePage> {
                               builder: (_) => SubmitMedicalClaimScreen(
                                 service: _medicalClaimService,
                                 userId: _medicalClaimService.userId,
+                                onScanBillWithOcr:
+                                    OcrBillScannerFlow.startOcrFlow,
                               ),
                             ),
                           ),
@@ -515,7 +521,10 @@ class _MyHomePageState extends State<MyHomePage> {
     final pages = <Widget>[
       _buildHomeBody(),
       const InsuranceDashboard(),
-      MedicalClaimsHomeScreen(service: _medicalClaimService),
+      MedicalClaimsHomeScreen(
+        service: _medicalClaimService,
+        onScanBillWithOcr: OcrBillScannerFlow.startOcrFlow,
+      ),
       const MotorClaimsDashboardScreen(),
     ];
 

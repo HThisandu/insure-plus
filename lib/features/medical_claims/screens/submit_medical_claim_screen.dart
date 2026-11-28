@@ -158,13 +158,23 @@ class _SubmitMedicalClaimScreenState extends State<SubmitMedicalClaimScreen> {
       _billDate = data.billDate;
     }
     if (data.hasImage) {
-      final path = data.localImagePath!.trim();
-      final name = path.split('/').last.split('\\').last;
-      if (!_attachments.any((a) => a.localPath == path)) {
+      final path = data.localImagePath?.trim() ?? '';
+      final fallbackName = path.split('/').last.split('\\').last;
+      final resolvedName =
+          (data.fileName != null && data.fileName!.trim().isNotEmpty)
+          ? data.fileName!.trim()
+          : (fallbackName.isEmpty ? 'bill.jpg' : fallbackName);
+      if (!_attachments.any(
+        (a) =>
+            (path.isNotEmpty && a.localPath == path) ||
+            a.fileName == resolvedName,
+      )) {
         _attachments.add(
           PendingMedicalAttachment(
-            fileName: name.isEmpty ? 'bill.jpg' : name,
-            localPath: path,
+            fileName: resolvedName,
+            localPath: path.isEmpty ? null : path,
+            bytes: data.imageBytes,
+            fileSizeBytes: data.imageBytes?.length,
           ),
         );
       }
