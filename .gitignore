@@ -55,3 +55,6 @@ app.*.map.json
 /android/build/
 /emulator-data/
 /firebase-debug.log
+
+# Node.js dependencies
+backend/functions/node_modules/

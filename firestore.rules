@@ -80,12 +80,12 @@ service cloud.firestore {
       allow read: if request.auth != null
         && (
           resource.data.userId == request.auth.uid
-          || request.auth.token.role in ['Admin', 'OperationsStaff']
+          || request.auth.token.app_role in ['Admin', 'OperationsStaff']
         );
 
       // Only Admin and Operations Staff can update claim status
       allow update: if request.auth != null
-        && request.auth.token.role in ['Admin', 'OperationsStaff']
+        && request.auth.token.app_role in ['Admin', 'OperationsStaff']
         && request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly(['status'])
         && request.resource.data.status in [
