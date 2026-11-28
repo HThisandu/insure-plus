@@ -85,23 +85,44 @@ class FirestoreMedicalClaimRepository implements MedicalClaimRepository {
     String? localBillFilePath,
     List<PendingMedicalAttachment> attachments = const [],
   }) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? claim.userId;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw Exception('Please log in before submitting a medical claim.');
+    }
 
-    // 1. Save claim details in Firestore
-    final claimId = await _claims.submitClaim(
-      policyId: claim.policyId,
-      claimType: MedicalClaim.defaultClaimType,
-      claimAmount: claim.claimAmount,
-      description: claim.toFirestoreDescription(),
-    );
-
-    // 2. Upload bills/reports to Supabase `claim-documents` bucket
     final filesToUpload = _mergeAttachments(localBillFilePath, attachments);
+
+    // 1. If no files attached, submit directly via ClaimsService
+    if (filesToUpload.isEmpty && claim.documents.isEmpty) {
+      final claimId = await _claims.submitClaim(
+        policyId: claim.policyId,
+        claimType: MedicalClaim.defaultClaimType,
+        claimAmount: claim.claimAmount,
+        description: claim.toFirestoreDescription(),
+      );
+      return claim.copyWith(
+        claimId: claimId,
+        userId: user.uid,
+        status: MedicalClaimStatus.submitted,
+      );
+    }
+
+    // 2. Upload bills to Supabase first, then create the Firestore claim in one
+    // write (firestore.rules allows Policyholder `create`, not `update`).
+    final claimRef = FirebaseFirestore.instance.collection('claims').doc();
+    final claimId = claimRef.id;
     final savedDocs = <MedicalBillDocument>[...claim.documents];
 
-    for (final file in filesToUpload) {
-      final bytes =
-          file.bytes ?? await File(file.localPath!).readAsBytes();
+    for (var i = 0; i < filesToUpload.length; i++) {
+      final file = filesToUpload[i];
+      final Uint8List bytes;
+      if (file.bytes != null) {
+        bytes = file.bytes!;
+      } else if (!kIsWeb && file.localPath != null) {
+        bytes = await File(file.localPath!).readAsBytes();
+      } else {
+        continue;
+      }
 
       final storagePath = await _storage.uploadClaimDocument(
         claimId: claimId,
@@ -110,18 +131,10 @@ class FirestoreMedicalClaimRepository implements MedicalClaimRepository {
         contentType: file.contentType,
       );
 
-      // 3. Save document metadata in Firestore
-      await _claims.addClaimDocument(
-        claimId: claimId,
-        documentType: file.documentType,
-        fileName: file.fileName,
-        storagePath: storagePath,
-      );
-
       final now = DateTime.now();
       savedDocs.add(
         MedicalBillDocument(
-          documentId: 'DOC-${now.millisecondsSinceEpoch}',
+          documentId: 'DOC-${now.millisecondsSinceEpoch}-$i',
           documentType: file.documentType,
           fileName: file.fileName,
           storagePath: storagePath,
@@ -131,12 +144,21 @@ class FirestoreMedicalClaimRepository implements MedicalClaimRepository {
       );
     }
 
-    final fromDb = await getClaimById(claimId);
-    if (fromDb != null) return fromDb;
+    await claimRef.set({
+      'claimId': claimId,
+      'userId': user.uid,
+      'policyId': claim.policyId,
+      'claimType': MedicalClaim.defaultClaimType,
+      'claimAmount': claim.claimAmount,
+      'description': claim.toFirestoreDescription(),
+      'status': MedicalClaimStatus.submitted.value,
+      'documents': savedDocs.map((doc) => doc.toMap()).toList(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
 
     return claim.copyWith(
       claimId: claimId,
-      userId: uid,
+      userId: user.uid,
       status: MedicalClaimStatus.submitted,
       documents: savedDocs,
     );
