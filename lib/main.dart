@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'common/services/supabase_app_service.dart';
 import 'common/theme/insurecare_theme.dart';
 import 'features/authentication/screens/account_screen.dart';
 import 'features/authentication/screens/login_screen.dart';
+import 'features/claim_management/screens/firestore_claims_screen.dart';
+import 'features/claim_management/screens/my_claim_statuses_screen.dart';
 import 'features/medical_claims/medical_claims.dart';
 import 'features/ocr/ocr_integration.dart';
 import 'feautures/insuarance_policy/screens/insurance_dashboard.dart';
@@ -76,6 +79,9 @@ class _AuthGateState extends State<AuthGate> {
 
         return MyHomePage(
           title: 'Insure Plus',
+          key: ValueKey(user.uid),
+          user: user,
+          staffToken: user.getIdTokenResult(),
           onAccount: () {
             Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
@@ -91,7 +97,16 @@ class _AuthGateState extends State<AuthGate> {
 }
 
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title, this.onAccount});
+  const MyHomePage({
+    super.key,
+    required this.title,
+    this.onAccount,
+    this.user,
+    this.staffToken,
+  });
+
+  final User? user;
+  final Future<IdTokenResult>? staffToken;
 
   final String title;
   final VoidCallback? onAccount;
@@ -330,8 +345,7 @@ class _MyHomePageState extends State<MyHomePage> {
                               builder: (_) => SubmitMedicalClaimScreen(
                                 service: _medicalClaimService,
                                 userId: _medicalClaimService.userId,
-                                onScanBillWithOcr:
-                                    OcrBillScannerFlow.startOcrFlow,
+                                onScanBillWithOcr: OcrBillScannerFlow.startOcrFlow,
                               ),
                             ),
                           ),
@@ -351,6 +365,37 @@ class _MyHomePageState extends State<MyHomePage> {
                         ),
                       ),
                     ],
+                  ),
+                  if (widget.user case final user?)
+                    ListTile(
+                      leading: const Icon(Icons.fact_check_outlined),
+                      title: const Text('My claim statuses'),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              MyClaimStatusesScreen(userId: user.uid),
+                        ),
+                      ),
+                    ),
+                  FutureBuilder<IdTokenResult>(
+                    future: widget.staffToken,
+                    builder: (context, snapshot) {
+                      final role = snapshot.data?.claims?['role'];
+                      if (role != 'Admin' && role != 'OperationsStaff') {
+                        return const SizedBox.shrink();
+                      }
+                      return ListTile(
+                        leading: const Icon(Icons.assignment_outlined),
+                        title: const Text('Claim Management'),
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => FirestoreClaimsScreen(
+                              firestore: FirebaseFirestore.instance,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 24),
                   Row(
@@ -376,8 +421,7 @@ class _MyHomePageState extends State<MyHomePage> {
                     _NoticeCard(
                       icon: Icons.shield_outlined,
                       title: 'Your claims will appear here',
-                      subtitle:
-                          'Submit a medical or motor claim to follow its progress from this page.',
+                      subtitle: 'Submit a medical or motor claim to follow its progress from this page.',
                       actionLabel: 'Make a claim',
                       onAction: _openMedicalClaims,
                     )

@@ -1,4 +1,9 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../../../services/storage_service.dart';
+import '../models/claim_document.dart';
+import '../services/firestore_claim_service.dart';
 
 import '../widgets/claim_scaffold.dart';
 
@@ -15,6 +20,24 @@ class ClaimDetailsScreen extends StatelessWidget {
 
   final ClaimService service;
   final String claimId;
+
+  Future<void> _downloadDocument(
+    BuildContext context,
+    ClaimDocument document,
+  ) async {
+    try {
+      final bytes = await StorageService().downloadClaimDocument(
+        storagePath: document.storagePath,
+      );
+      if (!context.mounted) return;
+      await FilePicker.saveFile(fileName: document.fileName, bytes: bytes);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to download this document.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +100,16 @@ class ClaimDetailsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.description_outlined),
                     title: Text(document.fileName),
+                    trailing:
+                        service is FirestoreClaimService &&
+                            document.storagePath.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Download document',
+                            onPressed: () =>
+                                _downloadDocument(context, document),
+                            icon: const Icon(Icons.download_outlined),
+                          )
+                        : null,
                     subtitle: Text(
                       '${document.documentType} · ${dates.formatMediumDate(document.uploadedAt.toLocal())}',
                     ),
