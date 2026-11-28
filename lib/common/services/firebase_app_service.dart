@@ -1,9 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
 
-/// Firebase provides authentication only in the hybrid architecture.
-/// Claim records and private uploads are handled by Supabase.
 class FirebaseAppService {
   FirebaseAppService._();
 
@@ -13,8 +12,12 @@ class FirebaseAppService {
 
   static Future<void> initialize() async {
     if (Firebase.apps.isNotEmpty) return;
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    } catch (error) {
+      debugPrint('Firebase already initialized: $error');
+    }
   }
 }

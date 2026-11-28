@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,6 +9,7 @@ import '../../../services/storage_service.dart';
 import '../models/medical_bill_document.dart';
 import '../models/medical_claim.dart';
 import '../models/medical_claim_status.dart';
+import 'local_file_helper.dart';
 
 abstract class MedicalClaimRepository {
   Stream<List<MedicalClaim>> watchClaims(String userId);
@@ -115,12 +115,8 @@ class FirestoreMedicalClaimRepository implements MedicalClaimRepository {
 
     for (var i = 0; i < filesToUpload.length; i++) {
       final file = filesToUpload[i];
-      final Uint8List bytes;
-      if (file.bytes != null) {
-        bytes = file.bytes!;
-      } else if (!kIsWeb && file.localPath != null) {
-        bytes = await File(file.localPath!).readAsBytes();
-      } else {
+      final bytes = file.bytes ?? await readLocalFileBytes(file.localPath);
+      if (bytes == null) {
         continue;
       }
 
@@ -183,12 +179,7 @@ class FirestoreMedicalClaimRepository implements MedicalClaimRepository {
     if (storagePath.trim().isNotEmpty) {
       return _storage.downloadClaimDocument(storagePath: storagePath);
     }
-    if (!kIsWeb &&
-        localPreviewPath != null &&
-        File(localPreviewPath).existsSync()) {
-      return File(localPreviewPath).readAsBytes();
-    }
-    return null;
+    return readLocalFileBytes(localPreviewPath);
   }
 
   @override
@@ -393,12 +384,7 @@ class InMemoryMedicalClaimRepository implements MedicalClaimRepository {
     if (_storedBytes.containsKey(storagePath)) {
       return _storedBytes[storagePath];
     }
-    if (!kIsWeb &&
-        localPreviewPath != null &&
-        File(localPreviewPath).existsSync()) {
-      return File(localPreviewPath).readAsBytes();
-    }
-    return null;
+    return readLocalFileBytes(localPreviewPath);
   }
 
   @override

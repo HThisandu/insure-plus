@@ -1,10 +1,8 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../medical_claims/models/ocr_bill_data.dart';
+import '../../medical_claims/services/local_file_helper.dart';
 
 /// Screen allowing the user to review, edit, and correct information
 /// extracted from a medical bill before passing it to the claim form.
@@ -98,8 +96,7 @@ class _OcrBillReviewScreenState extends State<OcrBillReviewScreen> {
     final colors = theme.colorScheme;
     final imagePath = widget.initialData.localImagePath;
     final imageBytes = widget.initialData.imageBytes;
-    final hasLocalFile =
-        imagePath != null && !kIsWeb && File(imagePath).existsSync();
+    final hasLocalFile = localFileExists(imagePath);
     final hasImage =
         hasLocalFile || (imageBytes != null && imageBytes.isNotEmpty);
 
@@ -190,10 +187,10 @@ class _OcrBillReviewScreenState extends State<OcrBillReviewScreen> {
                       fit: StackFit.expand,
                       children: [
                         hasLocalFile
-                            ? Image.file(
-                                File(imagePath),
+                            ? buildLocalFileImage(
+                                imagePath,
                                 fit: BoxFit.contain,
-                              )
+                              )!
                             : Image.memory(
                                 imageBytes!,
                                 fit: BoxFit.contain,

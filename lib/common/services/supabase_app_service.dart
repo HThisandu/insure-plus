@@ -33,23 +33,23 @@ class SupabaseAppService {
       return;
     }
 
-    await Supabase.initialize(
-      url: _url,
-      publishableKey: _publishableKey,
-      accessToken: () async {
-        final user = FirebaseAuth.instance.currentUser;
-        if (user == null) return null;
-        return user.getIdToken();
-      },
-    );
+    try {
+      await Supabase.initialize(
+        url: _url,
+        publishableKey: _publishableKey,
+        accessToken: () async {
+          final user = FirebaseAuth.instance.currentUser;
+          if (user == null) return null;
+          return user.getIdToken();
+        },
+      );
+    } catch (error) {
+      // Safe guard when Hot Restart re-runs main() while Supabase is already active
+      debugPrint('Supabase already initialized or skipped: $error');
+    }
 
     _initialized = true;
   }
 
-  static SupabaseClient get client {
-    if (!_initialized) {
-      throw StateError('Supabase is not initialized.');
-    }
-    return Supabase.instance.client;
-  }
+  static SupabaseClient get client => Supabase.instance.client;
 }

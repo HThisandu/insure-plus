@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/medical_bill_document.dart';
+import '../services/local_file_helper.dart';
 import 'medical_status_badge.dart';
 
 class MedicalBillUploadCard extends StatelessWidget {
@@ -278,17 +277,24 @@ class MedicalBillUploadCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                if (!kIsWeb &&
-                    items[i].localPath != null &&
-                    File(items[i].localPath!).existsSync())
+                if (items[i].bytes != null)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
-                    child: Image.file(
-                      File(items[i].localPath!),
+                    child: Image.memory(
+                      items[i].bytes!,
                       width: 36,
                       height: 36,
                       fit: BoxFit.cover,
                     ),
+                  )
+                else if (localFileExists(items[i].localPath))
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: buildLocalFileImage(
+                      items[i].localPath,
+                      width: 36,
+                      height: 36,
+                    )!,
                   )
                 else
                   const Icon(
