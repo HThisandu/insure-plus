@@ -61,15 +61,12 @@ class _AccountScreenState extends State<AccountScreen> {
                 profile: _profile,
                 profileStream: _profileStream,
                 role: isStaff ? role as String : 'Policyholder',
-                onOpenClaims: isStaff
-                    ? (context) => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => FirestoreClaimsScreen(
-                            firestore: _profile.firestore,
-                          ),
-                        ),
-                      )
-                    : null,
+                onOpenClaims: (context) => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        FirestoreClaimsScreen(firestore: _profile.firestore),
+                  ),
+                ),
                 onRetry: () => setState(
                   () => _profileStream = _profile.snapshots(
                     includeMetadataChanges: true,

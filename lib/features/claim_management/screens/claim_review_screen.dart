@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/claim_scaffold.dart';
-
 import '../models/claim.dart';
 import '../services/claim_service.dart';
+import '../widgets/claim_scaffold.dart';
 import '../widgets/status_badge.dart';
 
 class ClaimReviewScreen extends StatefulWidget {
@@ -23,16 +22,15 @@ class ClaimReviewScreen extends StatefulWidget {
 class _ClaimReviewScreenState extends State<ClaimReviewScreen> {
   ClaimStatus? _nextStatus;
   bool _stale = false;
-
   bool _saving = false;
-  bool _saveFailed = false;
+  String? _errorText;
 
   Future<void> _save() async {
     final nextStatus = _nextStatus;
     if (nextStatus == null || _saving) return;
     setState(() {
       _saving = true;
-      _saveFailed = false;
+      _errorText = null;
     });
     try {
       final saved = await widget.service.updateStatus(
@@ -46,8 +44,19 @@ class _ClaimReviewScreenState extends State<ClaimReviewScreen> {
       } else {
         setState(() => _stale = true);
       }
-    } catch (_) {
-      if (mounted) setState(() => _saveFailed = true);
+    } catch (error) {
+      if (mounted) {
+        final raw = error.toString();
+        final isPermission =
+            raw.contains('permission-denied') ||
+            raw.contains('42501') ||
+            raw.contains('administrator');
+        setState(() {
+          _errorText = isPermission
+              ? 'Permission denied: Your signed-in account needs Admin / OperationsStaff role permissions in Firebase / Supabase rules to change claim decisions.'
+              : 'Unable to save status: $error';
+        });
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -55,40 +64,76 @@ class _ClaimReviewScreenState extends State<ClaimReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final options = widget.service.reviewOptions(widget.claim.status);
+
     return ClaimScaffold(
       title: 'Review claim',
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Text(
-              widget.claim.claimId,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: StatusBadge(status: widget.claim.status),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.claim.claimId,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${widget.claim.claimType} · Policy ${widget.claim.policyId} · LKR ${widget.claim.claimAmount.toStringAsFixed(2)}',
+                    ),
+                    const SizedBox(height: 10),
+                    StatusBadge(status: widget.claim.status),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<ClaimStatus>(
-              decoration: const InputDecoration(
-                labelText: 'New status',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final status in widget.service.reviewOptions(
-                  widget.claim.status,
-                ))
-                  DropdownMenuItem(value: status, child: Text(status.label)),
-              ],
-              onChanged: _stale || _saving
-                  ? null
-                  : (status) => setState(() => _nextStatus = status),
+            Text(
+              'Select Review Decision',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
-            if (_saveFailed)
-              const Text(
-                'Unable to save status. Check your access and connection, then retry.',
+            const SizedBox(height: 10),
+            for (final status in options)
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  enabled: !_stale && !_saving,
+                  onTap: () => setState(() => _nextStatus = status),
+                  leading: Icon(
+                    _nextStatus == status
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: ClaimScaffold.navy,
+                  ),
+                  title: Text(
+                    status.label,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(_decisionDescription(status)),
+                ),
               ),
+            if (_errorText != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: const Color(0xFFFEE2E2),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    _errorText!,
+                    style: const TextStyle(color: Color(0xFFB91C1C)),
+                  ),
+                ),
+              ),
+            ],
             if (_stale)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
@@ -97,15 +142,42 @@ class _ClaimReviewScreenState extends State<ClaimReviewScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            FilledButton(
+            FilledButton.icon(
               onPressed: _nextStatus == null || _stale || _saving
                   ? null
                   : _save,
-              child: Text(_saving ? 'Saving…' : 'Save status'),
+              icon: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline),
+              label: Text(
+                _saving
+                    ? 'Saving decision…'
+                    : (_nextStatus != null
+                          ? 'Confirm: ${_nextStatus!.label}'
+                          : 'Select a decision'),
+              ),
             ),
           ],
         ),
       ),
     );
   }
+
+  String _decisionDescription(ClaimStatus status) => switch (status) {
+    ClaimStatus.underReview =>
+      'Mark claim as currently being verified by operations.',
+    ClaimStatus.moreInfoRequired =>
+      'Request additional bills, receipts, or accident photos from policyholder.',
+    ClaimStatus.approved =>
+      'Approve claim for payout settlement under policy coverage.',
+    ClaimStatus.rejected => 'Reject claim under policy terms and exclusions.',
+    ClaimStatus.submitted => 'Initial submitted state.',
+  };
 }

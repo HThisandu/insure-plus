@@ -46,6 +46,7 @@ void main() {
     expect(find.text('What would you like to do?'), findsOneWidget);
     expect(find.text('View Claims'), findsOneWidget);
     expect(find.text('Make a Claim'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Recent activity'), 200);
     expect(find.text('Recent activity'), findsOneWidget);
   });
 }

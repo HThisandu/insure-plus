@@ -18,10 +18,19 @@ class ClaimService extends ChangeNotifier {
       _claims.values.where((claim) => claim.status == status).length;
 
   List<ClaimStatus> reviewOptions(ClaimStatus status) => switch (status) {
-    ClaimStatus.submitted ||
-    ClaimStatus.moreInfoRequired => const [ClaimStatus.underReview],
+    ClaimStatus.submitted => const [
+      ClaimStatus.underReview,
+      ClaimStatus.moreInfoRequired,
+      ClaimStatus.approved,
+      ClaimStatus.rejected,
+    ],
     ClaimStatus.underReview => const [
       ClaimStatus.moreInfoRequired,
+      ClaimStatus.approved,
+      ClaimStatus.rejected,
+    ],
+    ClaimStatus.moreInfoRequired => const [
+      ClaimStatus.underReview,
       ClaimStatus.approved,
       ClaimStatus.rejected,
     ],

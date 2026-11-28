@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,9 @@ import 'common/services/supabase_app_service.dart';
 import 'common/theme/insurecare_theme.dart';
 import 'features/authentication/screens/account_screen.dart';
 import 'features/authentication/screens/login_screen.dart';
+import 'features/claim_management/screens/claims_dashboard_screen.dart';
+import 'features/claim_management/screens/firestore_claims_screen.dart';
+import 'features/claim_management/services/claim_service.dart';
 import 'features/medical_claims/medical_claims.dart';
 import 'features/ocr/ocr_integration.dart';
 import 'feautures/insuarance_policy/screens/insurance_dashboard.dart';
@@ -146,6 +150,22 @@ class _MyHomePageState extends State<MyHomePage> {
       context,
       MaterialPageRoute<void>(builder: (_) => const InsuranceDashboard()),
     );
+  }
+
+  Widget _buildReviewScreen() {
+    if (Firebase.apps.isNotEmpty) {
+      return FirestoreClaimsScreen(firestore: FirebaseFirestore.instance);
+    }
+    return ClaimsDashboardScreen(service: ClaimService(const []));
+  }
+
+  Future<void> _openClaimReview() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => _buildReviewScreen()),
+    );
+    await _medicalClaimService.refresh();
+    await MotorClaimService().refreshClaims();
   }
 
   Widget _buildHomeBody() {
@@ -352,6 +372,57 @@ class _MyHomePageState extends State<MyHomePage> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  Material(
+                    color: InsureCareTheme.paleBlue,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: _openClaimReview,
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.fact_check_outlined,
+                              color: InsureCareTheme.navy,
+                            ),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Operations · Review & Approve Claims',
+                                    style: TextStyle(
+                                      color: InsureCareTheme.navy,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Inspect submitted Medical & Motor claims and approve or reject them.',
+                                    style: TextStyle(
+                                      color: InsureCareTheme.muted,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: InsureCareTheme.navy,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -526,6 +597,7 @@ class _MyHomePageState extends State<MyHomePage> {
         onScanBillWithOcr: OcrBillScannerFlow.startOcrFlow,
       ),
       const MotorClaimsDashboardScreen(),
+      _buildReviewScreen(),
     ];
 
     return Scaffold(
@@ -534,6 +606,12 @@ class _MyHomePageState extends State<MyHomePage> {
         selectedIndex: _selectedTab,
         onDestinationSelected: (index) {
           setState(() => _selectedTab = index);
+          if (index == 0 || index == 2) {
+            _medicalClaimService.refresh();
+          }
+          if (index == 0 || index == 3) {
+            MotorClaimService().refreshClaims();
+          }
         },
         destinations: const [
           NavigationDestination(
@@ -555,6 +633,11 @@ class _MyHomePageState extends State<MyHomePage> {
             icon: Icon(Icons.directions_car_outlined),
             selectedIcon: Icon(Icons.directions_car_rounded),
             label: 'Motor',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.fact_check_outlined),
+            selectedIcon: Icon(Icons.fact_check_rounded),
+            label: 'Review',
           ),
         ],
       ),

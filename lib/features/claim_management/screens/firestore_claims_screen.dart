@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../services/firestore_claim_service.dart';
 import 'claims_dashboard_screen.dart';
 
-/// Mount inside the authenticated staff area after Firebase initialization.
 class FirestoreClaimsScreen extends StatefulWidget {
   const FirestoreClaimsScreen({super.key, required this.firestore});
 
@@ -19,6 +18,7 @@ class _FirestoreClaimsScreenState extends State<FirestoreClaimsScreen> {
   late Future<FirestoreClaimService> _load = _loadClaims();
 
   Future<FirestoreClaimService> _loadClaims() async {
+    _service?.dispose();
     final service = await FirestoreClaimService.load(widget.firestore);
     if (mounted) {
       _service = service;
@@ -26,6 +26,12 @@ class _FirestoreClaimsScreenState extends State<FirestoreClaimsScreen> {
       service.dispose();
     }
     return service;
+  }
+
+  void _reload() {
+    setState(() {
+      _load = _loadClaims();
+    });
   }
 
   @override
@@ -39,27 +45,57 @@ class _FirestoreClaimsScreenState extends State<FirestoreClaimsScreen> {
     return FutureBuilder<FirestoreClaimService>(
       future: _load,
       builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Claim Management')),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Claim Management')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Unable to load claims: ${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _reload,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         final service = snapshot.data;
-        if (service != null) return ClaimsDashboardScreen(service: service);
-        return Scaffold(
-          appBar: AppBar(title: const Text('Claim Management')),
-          body: Center(
-            child: snapshot.hasError
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Unable to load claims. Check your staff access and connection.',
-                      ),
-                      TextButton(
-                        onPressed: () => setState(() => _load = _loadClaims()),
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  )
-                : const CircularProgressIndicator(),
-          ),
-        );
+        if (service != null) {
+          return Stack(
+            children: [
+              ClaimsDashboardScreen(service: service),
+              Positioned(
+                top: 8,
+                right: 12,
+                child: SafeArea(
+                  child: IconButton(
+                    tooltip: 'Refresh claims',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: _reload,
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+        return const SizedBox.shrink();
       },
     );
   }
