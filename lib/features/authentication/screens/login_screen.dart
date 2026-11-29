@@ -62,6 +62,11 @@ class _LoginScreenState extends State<LoginScreen> {
           password: _passwordController.text,
           rememberMe: _rememberMe,
         );
+        final user = FirebaseAuth.instance.currentUser;
+
+        final token = await user?.getIdTokenResult(true);
+
+        debugPrint('TOKEN CLAIMS: ${token?.claims}');
       }
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;

@@ -25,9 +25,13 @@ service cloud.firestore {
         ])
         && request.resource.data.role == 'Policyholder';
 
-      // User can read only their own profile
-      allow read: if request.auth != null
-        && request.auth.uid == userId;
+      // Users can read their own profile.
+      // Admin can read all user profiles.
+          allow read: if request.auth != null
+        && (
+         request.auth.uid == userId
+         || request.auth.token.app_role == 'Admin'
+      );
 
       // User cannot change their role
       allow update: if request.auth != null

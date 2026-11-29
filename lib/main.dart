@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-
+import 'features/staff/screens/staff_dashboard_screen.dart';
 import 'common/services/firebase_app_service.dart';
 import 'common/services/supabase_app_service.dart';
 import 'common/theme/insurecare_theme.dart';
@@ -51,8 +51,10 @@ class AuthGate extends StatefulWidget {
   State<AuthGate> createState() => _AuthGateState();
 }
 
+
 class _AuthGateState extends State<AuthGate> {
-  late final Stream<User?> _session = FirebaseAuth.instance.idTokenChanges();
+  late final Stream<User?> _session =
+      FirebaseAuth.instance.idTokenChanges();
 
   @override
   Widget build(BuildContext context) {
@@ -78,13 +80,65 @@ class _AuthGateState extends State<AuthGate> {
         final user = snapshot.data;
         if (user == null) return const LoginScreen();
 
+        return _AuthenticatedHome(user: user);
+      },
+    );
+  }
+}
+
+class _AuthenticatedHome extends StatefulWidget {
+  const _AuthenticatedHome({required this.user});
+
+  final User user;
+
+  @override
+  State<_AuthenticatedHome> createState() =>
+      _AuthenticatedHomeState();
+}
+
+class _AuthenticatedHomeState extends State<_AuthenticatedHome> {
+  late final Future<IdTokenResult> _roleFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _roleFuture = widget.user.getIdTokenResult(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<IdTokenResult>(
+      future: _roleFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return const Scaffold(
+            body: Center(
+              child: Text('Unable to verify your user role.'),
+            ),
+          );
+        }
+
+        final role = snapshot.data?.claims?['app_role'];
+
+        if (role == 'Admin' || role == 'OperationsStaff') {
+          return StaffDashboardScreen(role: role as String);
+        }
+
         return MyHomePage(
           title: 'Insure Plus',
           onAccount: () {
             Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
-                builder: (_) =>
-                    AccountScreen(user: user, token: user.getIdTokenResult()),
+                builder: (_) => AccountScreen(
+                  user: widget.user,
+                  token: widget.user.getIdTokenResult(),
+                ),
               ),
             );
           },
@@ -93,6 +147,7 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 }
+
 
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key, required this.title, this.onAccount});

@@ -33,17 +33,24 @@ class FirestoreClaimService extends ClaimService {
     final documentIds = <String, String>{};
     final motorClaimIds = <String>{};
 
-    // 1. Load Medical / Firestore claims (all claims for Staff/Admin, fallback to own claims)
-    QuerySnapshot<Map<String, dynamic>>? snapshot;
-    try {
+    // 1. Load claims according to user role
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw StateError('User is not logged in.');
+    }
+
+    final token = await user.getIdTokenResult(true);
+    final role = token.claims?['app_role'];
+
+    final isStaff = role == 'Admin' || role == 'OperationsStaff';
+
+    final QuerySnapshot<Map<String, dynamic>> snapshot;
+
+    if (isStaff) {
       snapshot = await collection.get(const GetOptions(source: Source.server));
-    } on FirebaseException catch (e) {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (e.code == 'permission-denied' && uid != null && uid.isNotEmpty) {
-        snapshot = await collection.where('userId', isEqualTo: uid).get();
-      } else {
-        rethrow;
-      }
+    } else {
+      snapshot = await collection.where('userId', isEqualTo: user.uid).get();
     }
 
     for (final document in snapshot.docs) {

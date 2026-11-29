@@ -1,37 +1,44 @@
 
-const { initializeApp, applicationDefault } = require('firebase-admin/app');
+const { initializeApp, applicationDefault, getApps } =
+  require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 
-// Initialize Firebase Admin SDK
-initializeApp({
-  credential: applicationDefault(),
-});
+if (getApps().length === 0) {
+  initializeApp({
+    credential: applicationDefault(),
+  });
+}
 
 const auth = getAuth();
 
 async function assignRole(uid, role) {
-  const allowedRoles = ['Admin', 'OperationsStaff'];
+  const allowedRoles = [
+    'Policyholder',
+    'OperationsStaff',
+    'Admin',
+  ];
 
-  if (!allowedRoles.includes(role)) {
-    throw new Error('Invalid role');
+  if (!uid || !allowedRoles.includes(role)) {
+    throw new Error('Invalid UID or role.');
   }
 
   const user = await auth.getUser(uid);
 
+  const existingClaims = user.customClaims || {};
+
   await auth.setCustomUserClaims(uid, {
-    ...user.customClaims,
+    ...existingClaims,
     role: 'authenticated',
     app_role: role,
   });
 
-  console.log(`${role} role assigned successfully to ${uid}`);
+  console.log(`Successfully assigned ${role} to ${uid}`);
 }
 
-// User details
-const uid = 'FIREBASE_USER_UID';
-const role = 'Admin';
+const uid = process.argv[2];
+const role = process.argv[3];
 
 assignRole(uid, role).catch((error) => {
-  console.error('Role assignment failed:', error);
+  console.error('Role assignment failed:', error.message);
   process.exitCode = 1;
 });

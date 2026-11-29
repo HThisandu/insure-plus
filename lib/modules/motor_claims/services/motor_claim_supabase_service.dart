@@ -107,6 +107,7 @@ class MotorClaimSupabaseService {
 
   /// Client-side users cannot change claim decisions.
   /// The Supabase RLS policy also prevents status changes from this client.
+
   Future<void> updateClaimStatusInSupabase(
     String claimId,
     ClaimStatus newStatus, {
@@ -114,13 +115,32 @@ class MotorClaimSupabaseService {
     double? approvedAmount,
   }) async {
     final data = <String, dynamic>{'status': newStatus.value};
-    if (notes != null) data['notes'] = notes;
-    if (approvedAmount != null) data['approved_amount'] = approvedAmount;
 
-    await SupabaseAppService.client
-        .from(claimsTable)
-        .update(data)
-        .eq('claim_id', claimId);
+    if (notes != null) data['notes'] = notes;
+    if (approvedAmount != null) {
+      data['approved_amount'] = approvedAmount;
+    }
+
+    try {
+      final rows = await SupabaseAppService.client
+          .from(claimsTable)
+          .update(data)
+          .eq('claim_id', claimId)
+          .select('claim_id');
+
+      if (rows.isEmpty) {
+        throw StateError(
+          'Claim update was not applied. '
+          'Check claim ID and user permissions.',
+        );
+      }
+
+      debugPrint('Claim status updated successfully: $claimId');
+    } catch (error, stackTrace) {
+      debugPrint('Claim status update failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
   }
 
   Future<void> deleteClaimFromSupabase(String claimId) async {
