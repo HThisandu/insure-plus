@@ -82,7 +82,6 @@ The Flutter client deliberately cannot approve or reject claims itself. Claim st
 
 - AuthGate listens to Firebase ID-token changes. Signed-out users see the Login/Register flow; signed-in users enter the Insure Plus Motor Claims home screen.
 - The account screen stores policyholder profile details in the existing Firestore users collection.
-- The existing Claim Management module uses Cloud Firestore for staff review. It is separate from the Motor Claims policyholder workflow, which stores motor claim records and supporting files in Supabase.
 - Firebase Email/Password sign-in must be enabled for the insure-plus project.
 - The checked-in firebase.json points to firestore.rules. Review the complete ruleset and rules already deployed in Firebase Console before deploying it.
 - Claim Management staff access requires a trusted Firebase Auth custom claim role with the value Admin or OperationsStaff. Assign this claim only from a trusted Admin SDK environment; never from the Flutter client.
