@@ -1,6 +1,6 @@
-# Insure-Plus ΓÇö Hybrid Firebase + Supabase
+# Insure-Plus  Hybrid Firebase + Supabase
 
-Member 04 ΓÇö Motor Claims Developer
+Member 04  Motor Claims Developer
 
 ## Backend design
 
